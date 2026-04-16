@@ -1,3 +1,9 @@
+## 1.4.9 (2026-04-16)
+
+### Bug fixes
+
+Fix production of invalid trees on zero-length reductions directly following a skipped token.
+
 ## 1.4.8 (2026-01-25)
 
 ### Bug fixes
