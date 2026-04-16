@@ -97,6 +97,7 @@ export class Stack {
     if (dPrec) this.score += dPrec
 
     if (depth == 0) {
+      if (type < parser.minRepeatTerm && this.reducePos < this.pos) this.reducePos = this.pos
       this.pushState(parser.getGoto(this.state, type, true), this.reducePos)
       // Zero-depth reductions are a special case—they add stuff to
       // the stack without popping anything off.
@@ -111,7 +112,9 @@ export class Stack {
     // expression and the state that we'll be staying in, which should
     // be moved to `this.state`).
     let base = this.stack.length - ((depth - 1) * 3) - (action & Action.StayFlag ? 6 : 0)
-    let start = base ? this.stack[base - 2] : this.p.ranges[0].from, size = this.reducePos - start
+    let start = base ? this.stack[base - 2] : this.p.ranges[0].from
+    if (type < parser.minRepeatTerm && start == this.reducePos && this.reducePos < this.pos) this.reducePos = this.pos
+    let size = this.reducePos - start
 
     // This is a kludge to try and detect overly deep left-associative
     // trees, which will not increase the parse stack depth and thus
