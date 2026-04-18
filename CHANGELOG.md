@@ -1,3 +1,9 @@
+## 1.4.10 (2026-04-18)
+
+### Bug fixes
+
+Fix a tree corruption issue caused by unsound error node merging.
+
 ## 1.4.9 (2026-04-16)
 
 ### Bug fixes
