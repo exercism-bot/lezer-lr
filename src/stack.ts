@@ -153,14 +153,10 @@ export class Stack {
     if (term == Term.Err &&
         (!this.stack.length || this.stack[this.stack.length - 1] < this.buffer.length + this.bufferBase)) {
       // Try to omit/merge adjacent error nodes
-      let cur: Stack | null = this, top = this.buffer.length
-      if (top == 0 && cur.parent) {
-        top = cur.bufferBase - cur.parent.bufferBase
-        cur = cur.parent
-      }
-      if (top > 0 && cur.buffer[top - 4] == Term.Err && cur.buffer[top - 1] > -1) {
+      let top = this.buffer.length
+      if (top > 0 && this.buffer[top - 4] == Term.Err && this.buffer[top - 1] > -1) {
         if (start == end) return
-        if (cur.buffer[top - 2] >= start) { cur.buffer[top - 2] = end; return }
+        if (this.buffer[top - 2] >= start) { this.buffer[top - 2] = end; return }
       }
     }
 
@@ -244,6 +240,9 @@ export class Stack {
   split() {
     let parent: Stack | null = this
     let off = parent.buffer.length
+    // Leave off top error node, if there, because that might be
+    // merged with other nodes.
+    if (off && parent.buffer[off - 4] == Term.Err) off -= 4
     // Because the top of the buffer (after this.pos) may be mutated
     // to reorder reductions and skipped tokens, and shared buffers
     // should be immutable, this copies any outstanding skipped tokens
