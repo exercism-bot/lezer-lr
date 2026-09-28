@@ -421,7 +421,7 @@ export class Stack {
   private emitContext() {
     let last = this.buffer.length - 1
     if (last < 0 || this.buffer[last] != -3)
-      this.buffer.push(this.curContext!.hash, this.pos, this.pos, -3)
+      this.storeNode(this.curContext!.hash, this.reducePos, this.reducePos, -3, true)
   }
 
   /// @internal
