@@ -82,19 +82,19 @@ class FragmentCursor {
         return null
       }
       if (next instanceof Tree) {
-        let end = start + next.length
-        if (start == pos) {
-          if (start < this.safeFrom) return null
-          if (end <= this.safeTo) {
-            let lookAhead = next.prop(NodeProp.lookAhead)
-            if (!lookAhead || end + lookAhead < this.fragment.to) return next
+        let storeRepeat = start > this.lastRepeatPos && next.type.id >= this.minRepeat
+        if (start == pos || storeRepeat) {
+          let end = start + next.length, lookahead
+          if (start >= this.safeFrom && end <= this.safeTo &&
+              (!(lookahead = next.prop(NodeProp.lookAhead)) || end + lookahead < this.fragment.to)) {
+            if (storeRepeat) {
+              this.lastRepeat = next
+              this.lastRepeatPos = start
+            }
+            if (start == pos) return next
+          } else if (start == pos) {
+            return null
           }
-        } else if ((!this.lastRepeat || this.lastRepeatPos < start) &&
-                   next.type.id >= this.minRepeat &&
-                   start >= this.safeFrom && end <= this.safeTo &&
-                   end + (next.prop(NodeProp.lookAhead) || 0) < this.fragment.to) {
-          this.lastRepeat = next
-          this.lastRepeatPos = start
         }
         this.index[last]++
         if (start + next.length >= Math.max(this.safeFrom, pos)) { // Enter this node
