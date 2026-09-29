@@ -1,4 +1,4 @@
-import {DefaultBufferLength, Tree, TreeFragment, NodeSet, NodeType, NodeProp, NodePropSource,
+import {DefaultBufferLength, Tree, TreeBuffer, TreeFragment, NodeSet, NodeType, NodeProp, NodePropSource,
         Input, PartialParse, Parser, ParseWrapper, IterMode} from "@lezer/common"
 import {Stack, StackBufferCursor, Lookahead} from "./stack"
 import {Action, Specialize, Term, Seq, StateFlag, ParseState, File} from "./constants"
@@ -33,9 +33,11 @@ class FragmentCursor {
   start: number[] = []
   index: number[] = []
   nextStart!: number
+  lastRepeat: Tree | null = null
+  lastRepeatPos = -1
 
   constructor(readonly fragments: readonly TreeFragment[],
-              readonly nodeSet: NodeSet) {
+              readonly minRepeat: number) {
     this.nextFragment()
   }
 
@@ -80,13 +82,19 @@ class FragmentCursor {
         return null
       }
       if (next instanceof Tree) {
+        let end = start + next.length
         if (start == pos) {
           if (start < this.safeFrom) return null
-          let end = start + next.length
           if (end <= this.safeTo) {
             let lookAhead = next.prop(NodeProp.lookAhead)
             if (!lookAhead || end + lookAhead < this.fragment.to) return next
           }
+        } else if ((!this.lastRepeat || this.lastRepeatPos < start) &&
+                   next.type.id >= this.minRepeat &&
+                   start >= this.safeFrom && end <= this.safeTo &&
+                   end + (next.prop(NodeProp.lookAhead) || 0) < this.fragment.to) {
+          this.lastRepeat = next
+          this.lastRepeatPos = start
         }
         this.index[last]++
         if (start + next.length >= Math.max(this.safeFrom, pos)) { // Enter this node
@@ -262,7 +270,7 @@ export class Parse implements PartialParse {
     let {from} = ranges[0]
     this.stacks = [Stack.start(this, parser.top[0], from)]
     this.fragments = fragments.length && this.stream.end - from > parser.bufferLength * 4
-      ? new FragmentCursor(fragments, parser.nodeSet) : null
+      ? new FragmentCursor(fragments, parser.minRepeatTerm) : null
   }
 
   get parsedPos() {
@@ -381,6 +389,26 @@ export class Parse implements PartialParse {
     this.stoppedAt = pos
   }
 
+  // See if a given tree, or a descendant right at its start, can be
+  // reused in the given stack.
+  private tryReuse(stack: Stack, start: number, tree: Tree | null, repeatOnly: boolean) {
+    if (!tree) return null
+    let strictCx = stack.curContext && stack.curContext.tracker.strict, cxHash = strictCx ? stack.curContext!.hash : 0
+    for (; tree;) {
+      let match = this.parser.nodeSet.types[tree.type.id] != tree.type ? -1
+        : this.parser.getGoto(stack.state, tree.type.id)
+      if (match > -1 && tree.length && (!strictCx || (tree.prop(NodeProp.contextHash) || 0) == cxHash)) {
+        stack.useNode(tree, match, start)
+        return tree
+      }
+      if (tree.children.length == 0 || tree.positions[0] > 0) break
+      let inner: Tree | TreeBuffer = tree.children[0]
+      if (inner instanceof Tree && (!repeatOnly || inner.type.id >= this.parser.minRepeatTerm)) tree = inner
+      else break
+    }
+    return null
+  }
+
   // Returns an updated version of the given stack, or null if the
   // stack can't advance normally. When `split` and `stacks` are
   // given, stacks split off by ambiguous operations will be pushed to
@@ -393,18 +421,20 @@ export class Parse implements PartialParse {
       return stack.forceReduce() ? stack : null
 
     if (this.fragments) {
-      let strictCx = stack.curContext && stack.curContext.tracker.strict, cxHash = strictCx ? stack.curContext!.hash : 0
-      for (let cached = this.fragments.nodeAt(start); cached;) {
-        let match = this.parser.nodeSet.types[cached.type.id] == cached.type ? parser.getGoto(stack.state, cached.type.id) : -1
-        if (match > -1 && cached.length && (!strictCx || (cached.prop(NodeProp.contextHash) || 0) == cxHash)) {
-          stack.useNode(cached, match)
-          if (verbose) console.log(base + this.stackID(stack) + ` (via reuse of ${parser.getName(cached.type.id)})`)
-          return true
-        }
-        if (!(cached instanceof Tree) || cached.children.length == 0 || cached.positions[0] > 0) break
-        let inner = cached.children[0]
-        if (inner instanceof Tree && cached.positions[0] == 0) cached = inner
-        else break
+      // Due to an optimization in the way we build trees for repeat
+      // rules, such trees may have their start position before
+      // skipped content that is technically not part of the node.
+      // Attempts to reuse them may only happen at the position
+      // _after_ those skipped tokens. The special handling here makes
+      // sure such nodes can still be reused.
+      let reused =
+        (stack.reducePos < start && stack.buffer.length && stack.buffer[stack.buffer.length - 2] <= stack.reducePos &&
+         this.fragments.lastRepeatPos == stack.reducePos &&
+         this.tryReuse(stack, stack.reducePos, this.fragments.lastRepeat!, true)) ||
+        this.tryReuse(stack, start, this.fragments.nodeAt(start), false)
+      if (reused) {
+        if (verbose) console.log(base + this.stackID(stack) + ` (via reuse of ${parser.getName(reused.type.id)})`)
+        return true
       }
     }
 

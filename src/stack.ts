@@ -218,16 +218,15 @@ export class Stack {
 
   // Add a prebuilt (reused) node into the buffer.
   /// @internal
-  useNode(value: Tree, next: number) {
+  useNode(value: Tree, next: number, start: number) {
     let index = this.p.reused.length - 1
     if (index < 0 || this.p.reused[index] != value) {
       this.p.reused.push(value)
       index++
     }
-    let start = this.pos
-    this.reducePos = this.pos = start + value.length
+    let end = this.reducePos = this.pos = start + value.length
     this.pushState(next, start)
-    this.buffer.push(index, start, this.reducePos, -1 /* size == -1 means this is a reused value */)
+    this.buffer.push(index, start, end, -1 /* size == -1 means this is a reused value */)
     if (this.curContext)
       this.updateContext(this.curContext.tracker.reuse(this.curContext.context, value, this,
                                                        this.p.stream.reset(this.pos - value.length)))
