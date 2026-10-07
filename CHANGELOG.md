@@ -1,3 +1,11 @@
+## 1.4.11 (2026-10-07)
+
+### Bug fixes
+
+Fix an issue that could cause the wrong context hash to be assigned to nodes with skipped nodes after them, affecting incremental parsing.
+
+Fix an issue where incremental parsing could fail to reuse nodes created by repeat expressions if there was skipped content between the repetitions.
+
 ## 1.4.10 (2026-04-18)
 
 ### Bug fixes
