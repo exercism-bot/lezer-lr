@@ -68,6 +68,7 @@ class FragmentCursor {
         this.nextFragment()
         return null
       }
+      if (pos < this.safeFrom) return null
       let top = this.trees[last], index = this.index[last]
       if (index == top.children.length) {
         this.trees.pop()
@@ -92,8 +93,6 @@ class FragmentCursor {
               this.lastRepeatPos = start
             }
             if (start == pos) return next
-          } else if (start == pos) {
-            return null
           }
         }
         this.index[last]++
