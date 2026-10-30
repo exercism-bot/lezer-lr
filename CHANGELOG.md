@@ -1,3 +1,9 @@
+## 1.4.12 (2026-10-30)
+
+### Bug fixes
+
+Fix a regression in 1.4.11 that in some cases unnecessarily prevent node reuse during incremental parsing.
+
 ## 1.4.11 (2026-10-07)
 
 ### Bug fixes
