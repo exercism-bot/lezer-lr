@@ -229,7 +229,7 @@ export class Stack {
     this.buffer.push(index, start, end, -1 /* size == -1 means this is a reused value */)
     if (this.curContext)
       this.updateContext(this.curContext.tracker.reuse(this.curContext.context, value, this,
-                                                       this.p.stream.reset(this.pos - value.length)))
+                                                       this.p.stream, this.pos - value.length))
   }
 
   // Split the stack. Due to the buffer sharing and the fact
@@ -408,12 +408,12 @@ export class Stack {
 
   private shiftContext(term: number, start: number) {
     if (this.curContext)
-      this.updateContext(this.curContext.tracker.shift(this.curContext.context, term, this, this.p.stream.reset(start)))
+      this.updateContext(this.curContext.tracker.shift(this.curContext.context, term, this, this.p.stream, start))
   }
 
   private reduceContext(term: number, start: number) {
     if (this.curContext)
-      this.updateContext(this.curContext.tracker.reduce(this.curContext.context, term, this, this.p.stream.reset(start)))
+      this.updateContext(this.curContext.tracker.reduce(this.curContext.context, term, this, this.p.stream, start))
   }
 
   /// @internal

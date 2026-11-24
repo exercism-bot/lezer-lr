@@ -567,6 +567,15 @@ export class Dialect {
 
 const id: <T>(x: T) => T = x => x
 
+function wrapContextOp<T, Arg>(
+  op?: (context: T, arg: Arg, stack: Stack, input: InputStream) => T
+): (context: T, arg: Arg, stack: Stack, input: InputStream, pos: number) => T {
+  if (!op) return id
+  // Avoid resetting the input stream when the operation doesn't ask for it
+  if (op.length < 3) return op
+  return (context, arg, stack, input, pos) => op(context, arg, stack, input.reset(pos))
+}
+
 /// Context trackers are used to track stateful context (such as
 /// indentation in the Python grammar, or parent elements in the XML
 /// grammar) needed by external tokenizers. You declare them in a
@@ -581,11 +590,11 @@ export class ContextTracker<T> {
   /// @internal
   start: T
   /// @internal
-  shift: (context: T, term: number, stack: Stack, input: InputStream) => T
+  shift: (context: T, term: number, stack: Stack, input: InputStream, pos: number) => T
   /// @internal
-  reduce: (context: T, term: number, stack: Stack, input: InputStream) => T
+  reduce: (context: T, term: number, stack: Stack, input: InputStream, pos: number) => T
   /// @internal
-  reuse: (context: T, node: Tree, stack: Stack, input: InputStream) => T
+  reuse: (context: T, node: Tree, stack: Stack, input: InputStream, pos: number) => T
   /// @internal
   hash: (context: T) => number
   /// @internal
@@ -614,9 +623,9 @@ export class ContextTracker<T> {
     strict?: boolean
   }) {
     this.start = spec.start
-    this.shift = spec.shift || id
-    this.reduce = spec.reduce || id
-    this.reuse = spec.reuse || id
+    this.shift = wrapContextOp(spec.shift)
+    this.reduce = wrapContextOp(spec.reduce)
+    this.reuse = wrapContextOp(spec.reuse)
     this.hash = spec.hash || (() => 0)
     this.strict = spec.strict !== false
   }
