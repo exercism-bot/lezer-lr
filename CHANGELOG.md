@@ -1,3 +1,9 @@
+## 1.4.13 (2026-11-25)
+
+### Bug fixes
+
+Optimize context tracking by not preparing the input stream for context trackers that don't access it.
+
 ## 1.4.12 (2026-10-30)
 
 ### Bug fixes
